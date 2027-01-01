@@ -318,7 +318,7 @@ const ROLES = {
 };
 const fitP = (p, r) => { const a = (FIT[p.pos] || {})[r] || .5; if (!p.pos2) return a; const b = (FIT[p.pos2] || {})[r] || .5; return b > a ? a + (b - a) * Math.min(1, p.p2k || 0) : a; };
 const MENT = [-1, 0, 1];
-const K = Object.assign({ lo: .25, ex: 1.3, def: -.03, mid: .085, att: .04, tm: .3, sp: .8, wide: .1 }, G.TUNE || (typeof process !== 'undefined' && process.env.TUNE ? JSON.parse(process.env.TUNE) : {}));
+const K = Object.assign({ lo: .25, ex: 1.3, def: -.03, mid: .085, att: .04, tm: .3, tmA: .15, defA: .03, upA: .04, sp: .8, wide: .1 }, G.TUNE || (typeof process !== 'undefined' && process.env.TUNE ? JSON.parse(process.env.TUNE) : {}));
 
 // καιρός: τι αλλάζει σε κάθε ικανότητα και στην κούραση
 const WX = { sun: { n: _T('Λιακάδα'), en: 'sunshine', f: 1 }, cloud: { n: _T('Συννεφιά'), en: 'cloudy', f: .97 }, rain: { n: _T('Βροχή'), en: 'rain', gp: 1.12, f: 1.06, C: .94, P: .95, G: .95, S: .98 }, storm: { n: _T('Καταιγίδα'), en: 'storm', gp: 1.22, lp: 1.1, f: 1.13, C: .88, P: .9, G: .9, S: .95, V: .95, H: .96 },
@@ -392,7 +392,7 @@ function Match(home, away, seed, opts) {
       return { x: CX + clamp(Math.sin(ang) * (out + 2.2), -3.2, 3.2), y: gy + t.dir * out };
     }
     const [lx, d0, role] = FORMS[t.form][p.slot], m = MENT[t.ment], def = role === 'D' || role === 'RB' || role === 'LB', at0 = role === 'A';
-    let d = d0 + (b - .5) * (def ? .56 : at0 ? .42 : .6) + (def ? .11 : .03) + m * (def ? K.def : at0 ? K.att : K.mid) + (poss ? .05 : -.045 + (def ? 0 : m > 0 ? .09 : m < 0 ? -.05 : 0));
+    let d = d0 + (b - .5) * (def ? .56 : at0 ? .42 : .6) + (def ? .11 : .03) + m * (def ? (m > 0 ? K.defA : K.def) : at0 ? K.att : K.mid) + (poss ? .05 : -.045 + (def ? 0 : m > 0 ? K.upA : m < 0 ? -.05 : 0));
     if (poss && (role === 'RB' || role === 'LB') && b > .45) d += .09 + m * .05 + (t.style === 'wings' ? .05 : 0);
     if (t.style === 'park') d += poss ? (at0 ? TW.pPa : def ? TW.pPd : TW.pPm) : (def ? TW.pDef : at0 ? TW.pAtt : TW.pMid); else if (t.style === 'counter') d += poss ? (at0 ? TW.cPa : def ? 0 : TW.cPm) : (def ? TW.cDef : at0 ? TW.cAtt : TW.cMid);
     if (p.ins === 'back') d -= .075; else if (p.ins === 'fwd') d += .075; if (p.rl) d += ROLES[p.rl].d || 0; // προσωπική οδηγία από τον πάγκο
@@ -431,7 +431,7 @@ function Match(home, away, seed, opts) {
     let tx = q.x + q.vx * lead * .75, ty = q.y + q.vy * lead * .75 + p.t.dir * (D0 > 12 ? 1.2 : .3);
     if (thr) { tx = thr.x; ty = thr.y; }
     tx = clamp(tx, 1.5, W - 1.5); ty = clamp(ty, 1.5, L - 1.5);
-    const D = hyp(tx - B.x, ty - B.y), po = p.t.drill.poss, er = (.018 + .08 * (1.06 - e)) * (1 + press(p) * .5 * (1.5 - po)) * (1.15 - .3 * po) * (lofted ? (p.t.pg === 2 ? .8 : 1.25) * (wxf.lp || 1) : (p.t.pg === 0 ? .9 : 1) * (wxf.gp || 1)) * (p.d && p.d.id === p.t.freeId ? .9 : 1), a = Math.atan2(ty - B.y, tx - B.x) + N() * er, D2 = D * (1 + N() * er * .8);
+    const D = hyp(tx - B.x, ty - B.y), po = p.t.drill.poss, er = (.018 + .08 * (1.06 - e)) * (1 + press(p) * .5 * (1.5 - po)) * (1 + HB.dP * .15 - HB.dP * .3 * po) * (lofted ? (p.t.pg === 2 ? .8 : 1.25) * (wxf.lp || 1) : (p.t.pg === 0 ? .9 : 1) * (wxf.gp || 1)) * (p.d && p.d.id === p.t.freeId ? .9 : 1), a = Math.atan2(ty - B.y, tx - B.x) + N() * er, D2 = D * (1 + N() * er * .8);
     const x = B.x + Math.cos(a) * D2, y = B.y + Math.sin(a) * D2;
     if (lofted) { const tof = clamp(D / 17, .9, 2.4); kick(p, x, y, D2 / tof, tof); } else kick(p, x, y, 5.2 + D2 * FR * 1.12, 0);
     B.to = q; B.by = p; p.passes++; p.t.passes++;
@@ -454,21 +454,21 @@ function Match(home, away, seed, opts) {
   const mkOn = q => { const k = opp(q.t).mk; if (!k || !q.d || q.d.id !== k.o) return 0; const m = opp(q.t).xi.find(x => !x.off && x.d && x.d.id === k.m); if (!m) return 0; const d = hyp(m.x - q.x, m.y - q.y); return d < 4.5 ? 1 - d / 9 : 0; }; // πόσο κολλημένος είναι πάνω του ο προσωπικός του φύλακας
   // ισορροπία ματς (1/1/2027): λιγότερα φάουλ που κόβουν κάθε επίθεση, κεφαλιές στην περιοχή με αντίπαλο πάνω σου, γεμάτη περιοχή μετά από κόρνερ, καλύτερο τελείωμα από ροή αγώνα
   // σουτ (1/1/2027, δεύτερος γύρος): τα μακρινά αστοχούν πολύ περισσότερο (sD, sH), οι επιθετικοί πάνε πιο κοντά πριν σουτάρουν (lq, bx, dr, thr), μέσα στην περιοχή τελειώνουν καλύτερα (cE, sE)
-  const HB = Object.assign({ bk: .28, fl: .6, tk: 3.1, tw: .46, ic: .36, thr: 1.8, dr: .2, kR: 5, kA: .45, kG: .3, mR: 2.8, c0: .45, cH: .8, cN: .14, er: .36, crT: 5, crE: .1, crB: .35, sE: .04, o1: 1, sD: .08, sD0: 14, lq: .4, cE: .4, sH: .15, sL: -.1, sM: .15, sX: 4.4, gR: .2, gO: 4.5, gkN: 1, gA: .04, gB: .42, sT: .3, bx: 4.5 }, typeof process !== 'undefined' && process.env && process.env.PAGKOS_HB ? JSON.parse(process.env.PAGKOS_HB) : null);
+  const HB = Object.assign({ bk: .28, fl: .6, tk: 3.1, tw: .46, ic: .36, thr: 1.8, dr: .2, kR: 5, kA: .45, kG: .3, mR: 2.8, c0: .45, cH: .8, cN: .14, er: .36, crT: 5, crE: .1, crB: .35, sE: .04, o1: 1, bl: .5, blW: 2, cv: 0, dP: 2.5, dR: .6, sD: .08, sD0: 14, lq: .4, cE: .4, sH: .15, sL: -.1, sM: .15, sX: 4.4, gR: .12, gO: 6.5, gkN: 1, gA: .04, gB: .42, sT: .3, bx: 4.5 }, typeof process !== 'undefined' && process.env && process.env.PAGKOS_HB ? JSON.parse(process.env.PAGKOS_HB) : null);
   function shoot(p, header, pen) {
     const t = p.t, gy = goalY(t), xg = pen ? .76 : xgOf(p, p.x, p.y) * (header ? .7 : 1), f = eff(p, header ? 'H' : 'F'), v = header ? .35 : eff(p, 'V'), d = hyp(CX - p.x, gy - p.y);
     const calm = p.mind / 100, er = (header ? HB.er : HB.sE) + (pen ? 0 : HB.sD * Math.max(0, d - HB.sD0) / 10) + .22 * (1.05 - f) + (pen ? 0 : press(p) * .045 + mkOn(p) * .15 + (M.clock - (M.crowdT == null ? -99 : M.crowdT) < HB.crT && d < 20 ? HB.crE : 0)) + (.6 - calm) * .05 + (pen ? 0 : opp(t).style === 'park' ? TW.pErr * (.55 + .9 * opp(t).drill.tac) : t.style === 'counter' && M.clock - (t.brk || -99) < 12 ? TW.cErr * (.55 + .9 * t.drill.tac) : 0);
     const gk = opp(t).xi.find(o => o.role === 'GK'), side = gk && Math.abs(gk.x - CX) > .4 && R() < .7 ? -Math.sign(gk.x - CX) : R() < .5 ? -1 : 1;
-    const cr = !pen && M.clock - (M.crowdT == null ? -99 : M.crowdT) < HB.crT && d < 20, mo = pen ? 0 : mkOn(p), blk = mo > 0 && R() < mo * .5 || cr && R() < HB.crB; // μετά από κόρνερ η περιοχή είναι γεμάτη κόσμο // ο φύλακάς του προλαβαίνει και του χαλάει το σουτ
+    const cr = !pen && M.clock - (M.crowdT == null ? -99 : M.crowdT) < HB.crT && d < 20, mo = pen ? 0 : mkOn(p), lnB = (() => { if (pen || header || !HB.bl) return false; const dy = Math.abs(gy - p.y); for (const o of opp(t).xi) { if (o.off || o.role === 'GK') continue; const u = (o.y - p.y) * t.dir; if (u > .8 && u < Math.min(dy, 15) && Math.abs(o.x - (p.x + (CX - p.x) * u / dy)) < HB.blW && R() < HB.bl * (1 - u / 22)) return true; } return false; })(), blk = mo > 0 && R() < mo * .5 || cr && R() < HB.crB || lnB; // κορμιά στη γραμμή του σουτ: όσο πιο πολλοί αμυντικοί μπροστά, τόσο πιο συχνά κόβεται // μετά από κόρνερ η περιοχή είναι γεμάτη κόσμο // ο φύλακάς του προλαβαίνει και του χαλάει το σουτ
     const tx = CX + side * (GW / 2 - .75 - R() * 1.3), a = Math.atan2(gy - B.y, tx - B.x) + N() * Math.max((pen ? er * .4 : d < 11 ? er * HB.cE : d < 16.5 ? er * (1 + HB.cE) / 2 : er) + (blk ? .55 : 0), .02), sp = ((header ? 13 : 19) + 11 * v + R() * 2) * (blk ? .55 : 1);
     const T1 = d / sp, hz = Math.max(.05, .2 + R() * 1.6 + Math.abs(N()) * er * d * (.32 + HB.sH) - (header ? .4 : 0));
     kick(p, B.x + Math.cos(a) * 10, B.y + Math.sin(a) * 10, sp, 0); B.vz = (hz - B.z) / T1 + GRAV * T1 / 2; if (B.z < .1) B.z = .1;
-    B.shot = { p, xg, gkDelay: .16 + R() * .16, done: false, pen, at: M.clock, rec: { t: t.i, nx: -(p.x - CX) * t.dir, ny: Math.abs(gy - p.y), xg, m: minute(), n: p.n, h: header ? 1 : 0, pen: pen ? 1 : 0, on: 0, g: 0 } }; M.an.shots.push(B.shot.rec); p.shots++; t.shots++; t.xg += xg; M.fx.push('shot'); M.lastShot = { p, xg, big: xg > .22 };
+    B.shot = { p, xg, gkDelay: .16 + R() * .16, done: false, pen, at: M.clock, rec: { t: t.i, nx: -(p.x - CX) * t.dir, ny: Math.abs(gy - p.y), xg, m: minute(), n: p.n, h: header ? 1 : 0, pen: pen ? 1 : 0, on: 0, g: 0 } }; M.an.shots.push(B.shot.rec); p.shots++; t.shots++; t.xg += xg; M.fx.push('shot'); M.lastShot = { p, xg, big: xg > .22, at: M.clock };
   }
 
   function decide(p) {
     const t = p.t, me = depth(t, p.y), pr = press(p), wob = .06 + .20 * (1.05 - eff(p, 'P')), gk = p.role === 'GK', dg = hyp(CX - p.x, goalY(t) - p.y);
-    const st = t.style, tm = [1 - K.tm * .8, 1, 1 + K.tm][t.ment] * (st === 'counter' ? (M.clock - (t.brk || -99) < 10 ? 1 + (TW.cBrk - 1) * (.55 + .9 * t.drill.tac) : TW.cTm) : st === 'park' ? TW.pTm : 1), sb = x => { const w = Math.abs(x - CX); return st === 'wings' ? (w > 15 ? .13 : w < 8 ? -.07 : 0) : st === 'center' ? (w < 10 ? .1 : w > 17 ? -.09 : 0) : 0; };
+    const st = t.style, tm = [1 - K.tm * .8, 1, 1 + K.tmA][t.ment] * (st === 'counter' ? (M.clock - (t.brk || -99) < 10 ? 1 + (TW.cBrk - 1) * (.55 + .9 * t.drill.tac) : TW.cTm) : st === 'park' ? TW.pTm : 1), sb = x => { const w = Math.abs(x - CX); return st === 'wings' ? (w > 15 ? .13 : w < 8 ? -.07 : 0) : st === 'center' ? (w < 10 ? .1 : w > 17 ? -.09 : 0) : 0; };
     if (gk) {
       // ο τερματοφύλακας δεν βιάζεται (κανείς δεν του κάνει τάκλιν): κοιτάζει αν ο διάδρομος της πάσας είναι καθαρός· αν έχει κόσμο μπροστά τη σηκώνει, κι αν δεν βρίσκει τίποτα σίγουρο περιμένει λίγο και μετά τη διώχνει μακριά
       if (p.held < .8) return;
@@ -489,14 +489,14 @@ function Match(home, away, seed, opts) {
       // κάθετη στην πλάτη της άμυνας: όσο πιο ψηλά στέκεται, τόσο πιο πολύς χώρος
       if (/A|W/.test(q.role) && ln < .87 && qd > ln - .07 && qd < ln + .02 && D < 34) {
         const room = (1 - ln) * L, go = clamp(room * .45, 6, 15), hx = q.x + (CX - q.x) * .25, hy = q.y + t.dir * go, rk2 = laneRisk(p, q, hx, hy);
-        const s3 = (1 - rk2 * .8) * (.10 + .30 * eff(p, 'P') + .35 * (eff(q, 'S') - .5)) + (room * .0125 + go / L * 1.2) * HB.thr + (N() * wob); if (s3 > bs) { bs = s3; best = q; bl = rk2 > .5; th = { x: hx, y: hy }; }
+        const s3 = (1 - rk2 * .8) * (.10 + .30 * eff(p, 'P') + .35 * (eff(q, 'S') - .5)) + (room * .0125 + go / L * 1.2) * HB.thr + (st === 'counter' ? TW.cThr * (1 - ln) * 2 : 0) + (N() * wob); if (s3 > bs) { bs = s3; best = q; bl = rk2 > .5; th = { x: hx, y: hy }; }
       }
     }
     // χώρος μπροστά για ντρίμπλα
     let fr = 9; for (const o of opp(t).xi) { if (o.off) continue; const dy = (o.y - p.y) * t.dir, dx = Math.abs(o.x - p.x); if (dy > -.5 && dy < 9 && dx < 3.4) fr = Math.min(fr, dy); }
     const sD = .2 + HB.dr + fr * .045 + eff(p, 'C') * .22 + (eff(p, 'S') - .6) * .15 - pr * .2 - (me < .3 ? .22 : 0) - p.held * .07 - (wxf.C ? .06 : 0) + N() * wob * .6 + (p.ins === 'hold' ? .15 : 0) + (p.rl ? ROLES[p.rl].dr || 0 : 0);
     // τετ α τετ: κανένας αμυντικός ανάμεσα σε αυτόν και το τέρμα. Δεν φρενάρει για πάσα, σουτάρει.
-    if (HB.o1 && dg < 21 && Math.abs(p.x - CX) < 15) { const gy1 = goalY(t); let cl = true; for (const o of opp(t).xi) { if (o.off || o.role === 'GK') continue; if ((o.y - p.y) * t.dir > .5 && Math.abs(o.y - gy1) < Math.abs(p.y - gy1) && Math.abs(o.x - (p.x + CX) / 2) < 7) { cl = false; break; } } if (cl) { const kp = opp(t).xi.find(o => o.role === 'GK' && !o.off), kd = kp ? hyp(kp.x - p.x, kp.y - p.y) : 30; if (dg < 15 || kd < 8) return shoot(p); sS += .45; } }
+    if (HB.o1 && dg < 34 && Math.abs(p.x - CX) < 16) { const gy1 = goalY(t); let cl = true; for (const o of opp(t).xi) { if (o.off || o.role === 'GK') continue; if ((o.y - p.y) * t.dir > .5 && Math.abs(o.y - gy1) < Math.abs(p.y - gy1) && Math.abs(o.x - (p.x + CX) / 2) < 7) { cl = false; break; } } if (cl) { const kp = opp(t).xi.find(o => o.role === 'GK' && !o.off), kd = kp ? hyp(kp.x - p.x, kp.y - p.y) : 30; if (dg < 15 || kd < 8) return shoot(p); return; /* μόνος του προς το τέρμα: δεν ψάχνει πάσα, συνεχίζει και σουτάρει */ } }
     if (sS > HB.sT && sS > bs - .22 && sS > sD - .2) return shoot(p);
     if (best && bs > sD) return pass(p, best, bl, th);
     if (pr > .75 && me < .22 && R() < .3) { kick(p, p.x + (R() - .5) * 30, p.y + t.dir * 45, 22, 2); return; }
@@ -535,9 +535,11 @@ function Match(home, away, seed, opts) {
     const c = mates.map(q => [hyp(q.x - p.x, q.y - p.y) + laneRisk(p, q, q.x, q.y) * 14 + R() * 6 - (D.type === 'throw' || D.type === 'free' ? depth(t, q.y) * 10 : 0), q]).filter(a => a[0] > 3).sort((a, b) => a[0] - b[0])[0]; pass(p, c[1], false);
     if (D.type === 'throw') { B.z = 1.6; B.vz = 1.5; }
   }
+  // ο διαιτητής δεν σφυρίζει λήξη πάνω σε φάση: κόρνερ ή κοντινό φάουλ που περιμένει, μπάλα στον αέρα προς την περιοχή, παίκτης με την μπάλα στο τελευταίο τρίτο. Το πολύ 20 δευτερόλεπτα παραπάνω.
+  function liveAtk() { const lim = M.half > 2 ? ET_SECS : HALF_SECS * (1 + M.add[M.half - 1] / 45); if (M.time > lim + 20) return false; if (M.state === 'dead') { const D = M.dead; return !!D && (D.type === 'corner' || D.type === 'free' && hyp(CX - D.x, goalY(D.t) - D.y) < 34); } if (M.clock - (M.crowdT == null ? -99 : M.crowdT) < 4) return true; const o = B.owner; if (o) return o.role !== 'GK' && depth(o.t, o.y) > .68; const lt = B.last; return !!lt && depth(lt.t, B.y) > .72 && (B.z > .4 || !!B.to); }
   function kickoff(t) { M.reset = true; dead('kickoff', t, CX, L / 2, 2.2); }
   function goal(t, own) {
-    const s = B.shot && B.shot.p.t === t ? B.shot.p : B.last && B.last.t === t ? B.last : null; t.goals++; t.onT += B.shot && B.shot.p.t === t && !B.shot.counted ? 1 : 0; if (B.shot && B.shot.p.t === t && B.shot.rec) B.shot.rec.g = B.shot.rec.on = 1;
+    const s = B.shot && B.shot.p.t === t ? B.shot.p : B.last && B.last.t === t ? B.last : B.last && B.last.role === 'GK' && M.lastShot && M.lastShot.p.t === t && M.clock - M.lastShot.at < 3 ? M.lastShot.p : null; /* απόκρουση που καταλήγει μέσα: το γκολ είναι του σουτέρ, όχι αυτογκόλ */ t.goals++; t.onT += B.shot && B.shot.p.t === t && !B.shot.counted ? 1 : 0; if (B.shot && B.shot.p.t === t && B.shot.rec) B.shot.rec.g = B.shot.rec.on = 1;
     const late = minute() > 75, m = minute(); let who = s ? s.n : B.last && B.last.t !== t ? _T('(αυτογκόλ του ') + B.last.n + ')' : _T('(αυτογκόλ)'), whoE = s ? s.n : 'own goal';
     { const k = opp(t).xi.find(p => p.role === 'GK' && !p.off); if (k) k.conc++; }
     if (s) { s.goals++; mood(s, 16, _T('Έβαλε γκολ')); if (s.from && s.from !== s && M.clock - s.fromT < 9) { s.from.assists++; mood(s.from, 9, _T('Έδωσε ασίστ')); who += _T(' (πάσα: ') + s.from.n + ')'; whoE += ', assisted by ' + s.from.n; } }
@@ -672,8 +674,8 @@ function Match(home, away, seed, opts) {
       if (o.role === 'GK') { if (R() < .16) { gain(o); o.saves++; } continue; }
       if (d < 2.1 && !(Math.abs(p.x - CX) < 20.1 && Math.abs(goalY(p.t) - p.y) < 16.4) && R() < DT * HB.fl * [.7, 1, 1.5][o.t.hard] * (.75 + .5 * strict) * (1.3 - eff(o, 'T') * .5)) { o.cd = .9; o.slide = .3; M.fx.push('tackle'); foul(o, p, true); return; }
       if (d > 1.25) continue;
-      if (R() > DT * HB.tk * [.85, 1, 1.45 + .5 * (o.t.drill.press - .5)][o.t.press]) continue;
-      const a = eff(o, 'T') + (o.rl ? ROLES[o.rl].tk || 0 : 0), b = eff(p, 'C') * .72 + eff(p, 'S') * .28 + (p.t.drill.poss - .5) * .09, hd = o.t.hard, os = o.t.style, own = depth(o.t, o.y) < .36, tf = .55 + .9 * o.t.drill.tac, win = clamp(HB.tw + (a - b) * .7 + (o.t.mk && o.d && p.d && o.t.mk.m === o.d.id && o.t.mk.o === p.d.id ? .09 : 0) + (hd - 1) * .06 + (os === 'park' && own ? TW.pWin * tf : os === 'counter' && own ? TW.cWin * tf : 0) + (o.t.press === 2 ? (o.t.drill.press - .5) * .07 : 0), .12, .9); o.slide = .35; M.fx.push('tackle');
+      if (R() > DT * HB.tk * [.85, 1, 1.45 + .5 * (o.t.drill.press - .5)][o.t.press] * (1 + HB.dR * (o.t.drill.press - .5))) continue;
+      const a = eff(o, 'T') + (o.rl ? ROLES[o.rl].tk || 0 : 0), b = eff(p, 'C') * .72 + eff(p, 'S') * .28 + (p.t.drill.poss - .5) * .09 * HB.dP, hd = o.t.hard, os = o.t.style, own = depth(o.t, o.y) < .36, tf = .55 + .9 * o.t.drill.tac, win = clamp(HB.tw + (a - b) * .7 + (o.t.mk && o.d && p.d && o.t.mk.m === o.d.id && o.t.mk.o === p.d.id ? .09 : 0) + (hd - 1) * .06 + (os === 'park' && own ? TW.pWin * tf : os === 'counter' && own ? TW.cWin * tf : 0) + (o.t.press === 2 ? (o.t.drill.press - .5) * .07 : 0) + HB.dR * (o.t.drill.press - .5) * .12 + (HB.cv ? HB.cv * clamp(o.t.xi.reduce((n, q) => n + (q !== o && !q.off && q.role !== 'GK' && hyp(q.x - p.x, q.y - p.y) < 8 ? 1 : 0), 0) - p.t.xi.reduce((n, q) => n + (q !== p && !q.off && hyp(q.x - p.x, q.y - p.y) < 8 ? 1 : 0), 0), -3, 3) : 0), .12, .9); /* υπεραριθμία γύρω από την μπάλα: όποιος έχει περισσότερους κοντά κερδίζει πιο συχνά τη μονομαχία */ o.slide = .35; M.fx.push('tackle');
       if (R() < win) { if (Math.abs(p.x - CX) < 20.1 && Math.abs(goalY(p.t) - p.y) < 16.4 && R() < .13 * (1.25 - (p.nerve || .6))) { const z = R(); p.down = 1.2; M.fx.push('boo' + p.t.i); if (z < .09 * (1.4 - strict)) { say(TX('Ο ' + p.n + ' πέφτει στην περιοχή και ο διαιτητής το δίνει!', p.n + ' goes down in the box and the referee gives it!'), 'info', p.t.i); foul(o, p); return; } if (z < .09 + .5 * (.5 + strict * .8)) book(p, TX('Θέατρο στην περιοχή από τον ' + p.n + '. Κίτρινη για προσποίηση', p.n + ' dives in the box. Booked for simulation')); else say(TX('Ο ' + p.n + ' πέφτει στην περιοχή ζητώντας πέναλτι. Ο διαιτητής δείχνει να συνεχίσουν.', p.n + ' goes down in the box looking for a penalty. The referee waves play on.'), 'info', p.t.i); }
         o.tackles++; p.lost++; M.an.lost.push([p.t.i, -(p.x - CX) * p.t.dir, Math.abs(goalY(p.t) - p.y)]); p.cd = .6; if (R() < .16) mood(p, -2, _T('Έχασε την μπάλα')); if (depth(p.t, p.y) < .3) { mood(p, -4, _T('Λάθος μπροστά στην εστία μας')); } if (R() < .25) mood(o, 1.5, _T('Καλό κόψιμο')); if (behind(o)) return; if (R() < .6) gain(o); else { kick(o, B.x + (R() < .5 ? -1 : 1) * (3 + R() * 6), B.y + o.t.dir * (R() * 9 - 4.5), 7 + R() * 5, 0); } return; }
       o.cd = .9; if (R() < (.15 + .10 * (1 - a) + (hd - 1) * .1) * (.8 + .4 * strict)) { foul(o, p); return; }
@@ -731,7 +733,7 @@ function Match(home, away, seed, opts) {
     if (B.x < 0 || B.x > W) { const t = B.last ? opp(B.last.t) : T[0]; dead('throw', t, B.x < 0 ? 0 : W, clamp(B.y, 1, L - 1), .9); }
   }
 
-  const TW = Object.assign({ cDef: 0, cMid: -.02, cAtt: 0, cPm: 0, cPa: 0, cTm: 1, cBrk: 1.22, cLoft: 0, cErr: -.05, cWin: .05, pDef: 0, pMid: -.05, pAtt: -.08, pPm: -.04, pPa: 0, pPd: -.03, pNar: .08, pErr: .06, pWin: .13, pTm: 1 }, typeof process !== 'undefined' && process.env && process.env.TW ? JSON.parse(process.env.TW) : {});
+  const TW = Object.assign({ cDef: 0, cMid: -.02, cAtt: 0, cPm: 0, cPa: 0, cTm: 1, cBrk: 1.22, cLoft: 0, cThr: 0, cErr: -.05, cWin: .05, pDef: 0, pMid: -.05, pAtt: -.08, pPm: -.08, pPa: -.08, pPd: -.03, pNar: .08, pErr: .06, pWin: .13, pTm: 1 }, typeof process !== 'undefined' && process.env && process.env.TW ? JSON.parse(process.env.TW) : {});
   function mkWall(D) {
     const w = new Map(), def = opp(D.t), gy = goalY(D.t), dx = CX - D.x, dy = gy - D.y, dist = hyp(dx, dy); if (dist > 34 || dist < 7) return w;
     const n = Math.abs(D.x - CX) > 22 ? 2 : dist < 21 ? 4 : dist < 27 ? 3 : 2, ux = dx / dist, uy = dy / dist, r = Math.min(8, dist - 4), bx = D.x + ux * r, by = D.y + uy * r;
@@ -752,11 +754,11 @@ function Match(home, away, seed, opts) {
       else if (D.type === 'pen') { h = p.role === 'GK' ? { x: CX, y: t === D.t ? ownY(t) + t.dir * 6 : gy - D.t.dir * .4 } : { x: 14 + (p.id % 100) * 4 % 40, y: gy - D.t.dir * (19 + (p.id % 3) * 1.6) }; }
       else if (D.type === 'corner') { const m = p.id % 100, r = p.role; if (p.role === 'GK') h = home2(p, false); else if (t === D.t) h = r === 'RB' || r === 'LB' || (r === 'M' && p.slot % 2) ? at(t, (p.slot % 3 - 1) * .5, .62) : { x: CX + ((p.slot * 5) % 13 - 6) * 1.1, y: gy - t.dir * (6 + p.slot % 4 * 2) }; else h = r === 'A' ? at(t, p.slot % 2 ? .3 : -.3, .42) : { x: CX + ((p.slot * 7) % 13 - 6) * 1.05, y: gy - D.t.dir * (4.5 + p.slot % 4 * 2) }; }
       else if (D.wall && D.wall.has(p)) h = D.wall.get(p);
-      else { h = home2(p, t === D.t); if (t !== D.t) { const d = hyp(h.x - D.x, h.y - D.y); if (d < 7) { const ux = (h.x - D.x) / (d || 1), gd = ownY(t) - D.y; h = { x: D.x + ux * 5, y: D.y + Math.sign(gd) * 6.5 }; } } }
+      else { h = home2(p, t === D.t); if (t !== D.t && p.role !== 'GK' && (D.type === 'free' || D.type === 'goalkick')) { const mx = D.type === 'goalkick' ? .7 : Math.max(.2, depth(t, D.y) - .11); if (depth(t, h.y) > mx) h = at(t, (h.x - CX) / CX * -t.dir, mx); } /* στο φάουλ, στο οφσάιντ και στο άουτ του αντιπάλου όλοι γυρίζουν πίσω από την μπάλα, δεν μένουν ψηλά */ h.x = clamp(h.x, 1, W - 1); h.y = clamp(h.y, 1, L - 1); if (t !== D.t) { const d = hyp(h.x - D.x, h.y - D.y); if (d < 7) { const ux = (h.x - D.x) / (d || 1), gd = ownY(t) - D.y; h = { x: D.x + ux * 5, y: D.y + Math.sign(gd) * 6.5 }; } } }
       const d = hyp(h.x - p.x, h.y - p.y); if (d > farK) farK = d; move(p, h.x, h.y, k ? 7 : p === D.taker ? 8 : d > 14 ? 7.6 : 6);
     }
     if (k) { if (!D.blown && D.left <= 0 && (farK < 2.2 || D.wait > 11)) { D.blown = D.wait; M.fx.push('whistle'); } if (!D.blown || D.wait < D.blown + .8) return; }
-    if (!k) { if (D.left <= 0 && (hyp(D.taker.x - D.x, D.taker.y - D.y) < 1.2 || D.wait > 7)) D.hold = true; if (!D.blown) { if (D.left <= 0 && (hyp(D.taker.x - D.x, D.taker.y - D.y) < 1.2 && !lying && (!sp || farK < 5) || D.wait > 9)) { D.blown = D.wait; if (sp) M.fx.push('whistle'); } return; } if (D.wait < D.blown + (sp ? .75 : .15)) return; }
+    if (!k) { if (D.left <= 0 && (hyp(D.taker.x - D.x, D.taker.y - D.y) < 1.2 || D.wait > 7)) D.hold = true; if (!D.blown) { if (D.left <= 0 && (hyp(D.taker.x - D.x, D.taker.y - D.y) < 1.2 && !lying && (sp ? farK < 5 : D.type === 'goalkick' ? farK < 12 : true) || D.wait > 9)) { D.blown = D.wait; if (sp) M.fx.push('whistle'); } return; } if (D.wait < D.blown + (sp ? .75 : .15)) return; }
     if (k ? D.left <= 0 && (hyp(D.taker.x - D.x, D.taker.y - D.y) < 1.2 && D.wait > 2.5 || D.wait > 13) : true) { if (D.taker.off || !D.taker.on) { place(); return; } B.x = D.x; B.y = D.y; restart(); }
   }
 
@@ -813,7 +815,7 @@ function Match(home, away, seed, opts) {
     }
     if ((slow += DT) > 3) { slow = 0; for (const t of T) { for (const p of t.xi) { const b = p.base - (p.fit < 45 ? 6 : 0); p.mind += (b - p.mind) * .028; } } T.forEach(t => { if (!M.humans.includes(t.i)) aiCoach(t); }); }
     if (M.half <= 2 && M.addH !== M.half && M.time >= HALF_SECS * 44 / 45) { M.addH = M.half; const stp = T.reduce((a, t) => a + t.goals + t.subs + t.yel + t.red, 0), d = stp - (M.stp0 || 0), n = M.half === 1 ? 1 + (d > 3 ? 1 : 0) : 2 + Math.min(3, Math.floor(d / 3)); M.stp0 = stp; M.add[M.half - 1] = n; M.addEv = { n, h: M.half }; say(TX('Ο τέταρτος διαιτητής δείχνει ' + n + (n === 1 ? ' λεπτό' : ' λεπτά') + ' καθυστερήσεις', n + (n === 1 ? ' added minute' : ' added minutes')), 'info'); }
-    if (M.time >= (M.half > 2 ? ET_SECS : HALF_SECS * (1 + M.add[M.half - 1] / 45)) && !(B.shot) && !(M.state === 'dead' && M.dead.type === 'pen')) endHalf();
+    if (M.time >= (M.half > 2 ? ET_SECS : HALF_SECS * (1 + M.add[M.half - 1] / 45)) && !(B.shot) && !(M.state === 'dead' && M.dead.type === 'pen') && !liveAtk()) endHalf();
   };
   T.forEach(t => t.xi.forEach(p => { const h = p.role === 'GK' ? { x: CX, y: ownY(t) + t.dir * 1.5 } : at(t, FORMS[t.form][p.slot][0] * .8, Math.min(FORMS[t.form][p.slot][1] * .62 + .07, .47)); p.x = h.x; p.y = h.y; }));
   kickoff(T[0]); M.dead.left = 1.6; say(TX('Σέντρα! ' + T[0].name + ' - ' + T[1].name, 'Kick-off! ' + T[0].name + ' v ' + T[1].name), 'info'); if (opts && opts.derby) say(TX('Ντέρμπι: το γήπεδο βράζει από νωρίς.', 'Derby day: the ground is boiling.'), 'info'); M.note = t => say(t, 'info', 0);
