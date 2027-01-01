@@ -1208,13 +1208,15 @@ function frame(now) {
 
 // ---- απονομή: εξέδρα, κούπα, κομφετί και γύρος του θριάμβου
 function party(o, cb) {
+  // αν δεν έχει παιχτεί ματς με εικόνα από τότε που άνοιξε το παιχνίδι (π.χ. ο τελικός βγήκε με «Γρήγορο αποτέλεσμα»), δεν υπάρχει M και το γήπεδο της απονομής δεν ζωγραφιζόταν: βάζουμε ένα άδειο, τελειωμένο ματς μόνο για την απονομή
+  const noM = !M; if (noM) { const tt = () => ({ goals: 0, squad: [], xi: [], name: o.n || '', short: '' }); M = { over: true, ht: false, state: 'over', dead: null, clock: 999, teams: [tt(), tt()], minute: () => 90, subEv: null, addEv: null, scorer: null, note: null, ball: { x: 34, y: 52.5, z: 0, owner: null }, events: [] }; }
   const kit = o.kit, old = document.getElementById('party'); if (old) old.remove(); KIT = [kit, kit]; cache.clear(); buildPitch({ night: true, q: 4, n: o.n || o.title, full: 1, wx: 'sun', home: kit, away: kit });
   const el = document.createElement('div'); el.id = 'party'; el.style.cssText = 'position:fixed;inset:0;z-index:999;background:#10201a;overflow:hidden';
   el.innerHTML = _T('<canvas style="position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated"></canvas><div style="position:absolute;left:0;right:0;top:5vh;text-align:center;pointer-events:none;font-weight:700;line-height:1.05;text-shadow:0 4px 0 #14231a"><div id="ptT" style="font-size:clamp(34px,7vw,96px);color:#f4c534"></div><div id="ptS" style="font-size:clamp(16px,2.4vw,30px);color:#fff;margin-top:8px"></div></div><button class="go" style="position:absolute;left:50%;bottom:4vh;transform:translateX(-50%)">Συνέχεια</button>');
   document.body.appendChild(el); el.querySelector('#ptT').textContent = o.title; el.querySelector('#ptS').textContent = o.sub || '';
   const pc = el.querySelector('canvas'), px = pc.getContext('2d'), rn = (i, m) => { const q = Math.sin(i * 127.1 + m * 311.7) * 43758.5453; return q - Math.floor(q); }, lerp = (a, b, k) => a + (b - a) * Math.max(0, Math.min(1, k)), COL = [kit.a, kit.b === kit.a ? '#ffffff' : kit.b, '#f4c534', '#ffffff'];
   let t0 = 0, lastT = 0, raf = 0, dead = false; try { initAudio(); if (audio) audio.lvl = 1; } catch (e) { }
-  const stop = () => { if (dead) return; dead = true; cancelAnimationFrame(raf); el.remove(); try { if (audio) audio.lvl = 0; } catch (e) { } cb && cb(); }; el.querySelector('button').onclick = stop;
+  const stop = () => { if (dead) return; dead = true; cancelAnimationFrame(raf); el.remove(); try { if (audio) audio.lvl = 0; } catch (e) { } if (noM) M = undefined; cb && cb(); }; el.querySelector('button').onclick = stop;
   function tick(now) {
     if (dead) return; if (!t0) t0 = lastT = now; const t = (now - t0) / 1000, dt = Math.min(.1, (now - lastT) / 1000); lastT = now;
     const z = Math.max(1, Math.round(Math.max(innerHeight / 330, innerWidth / 600))), vw = Math.ceil(innerWidth / z), vh = Math.ceil(innerHeight / z); if (pc.width !== vw || pc.height !== vh) { pc.width = vw; pc.height = vh; } if (lo.width !== vw || lo.height !== vh) { lo.width = vw; lo.height = vh; }
