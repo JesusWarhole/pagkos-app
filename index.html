@@ -3354,6 +3354,12 @@ function pickClub(w, land) {
   modal(_T`<h1>Διάλεξε ομάδα</h1>${newW === 'real' ? `<div class="seg2">${LS.map(l => `<button data-a="land" data-v="${l}"${l === (newL || 'Ελλάδα') ? ' class="pri"' : ''}>${l}</button>`).join('')}</div>` : ''}<p>${newW === 'swos' ? _T('Ομάδες και παίκτες από το SWOS 96/97. ') : ''}${newL ? _T('Καριέρα στο εξωτερικό: ') + esc(Z.DIVL[newL][0]) + _T(', με δικό της κύπελλο, δεύτερη κατηγορία και αγορά. Το πρωτάθλημα είναι πιο δυνατό από το ελληνικό, γι\' αυτό όλες οι ομάδες είναι A ή A+. Οι πρώτες στη λίστα είναι οι πιο δυνατές.') : _T('Κάθε ομάδα έχει βαθμίδα, από D μέχρι A+. Όσο πιο χαμηλά, τόσο πιο δύσκολο και πιο λίγα τα χρήματα.')}</p><div class="clubs">${T.clubs.map(c => `<button data-a="club" data-v="${c.i}"><i class="sw" style="background:${c.kit.a}"></i><b>${esc(c.name)}</b>${tierB(c.q)}</button>`).join('')}</div>`, [[_T('Πίσω'), pickWorld]]);
 }
 
+/* σουλούπωμα: όπου μια σελίδα έχει δύο στήλες και η μία κατεβαίνει πολύ πιο χαμηλά, οι τελευταίες κάρτες της μακριάς περνάνε στην κοντή, ώστε να τελειώνουν περίπου μαζί. Η εφημερίδα μένει όπως είναι */
+let balBusy = false;
+function balance() { if (balBusy) return; balBusy = true; try { const pg = $('#pg'); for (const cl of pg.querySelectorAll('.cols')) { if (cl.closest('section') || cl.children.length !== 2 || getComputedStyle(cl).gridTemplateColumns.split(' ').length < 2) continue; const A = cl.children[0], B = cl.children[1];
+    for (let n = 0; n < 8; n++) { const ha = A.scrollHeight, hb = B.scrollHeight, big = ha > hb ? A : B, small = big === A ? B : A, last = big.lastElementChild; if (!last || big.children.length < 2 || last.tagName !== 'SECTION') break; const h = last.offsetHeight + 12; if (Math.abs(ha - hb) <= h) break; small.appendChild(last); } } } catch (e) { } setTimeout(() => { balBusy = false; }, 0); }
+try { new MutationObserver(() => { if (!balBusy) requestAnimationFrame(balance); }).observe($('#pg'), { childList: true }); window.addEventListener('resize', () => requestAnimationFrame(balance)); } catch (e) { }
+
 // ---- εκκίνηση
 try { if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then(d => { window.PAGKOS_DL = d || null; }, () => { }); } catch (e) { }
 { const i = document.createElement('input'); i.type = 'file'; i.id = 'lf'; i.accept = '.json,application/json'; i.hidden = true; i.onchange = () => { if (i.files[0]) loadFile(i.files[0]); i.value = ''; }; document.body.append(i); }
