@@ -1494,9 +1494,13 @@ const PRESET = {
   exp: [_T('Οι έμπειροι'), _T('Προτεραιότητα στους παλιούς και σε όσους δεν λυγίζουν. Για δύσκολη έδρα.')],
   cards: [_T('Προστασία από κάρτες'), _T('Μένουν έξω όσοι είναι μία κίτρινη πριν την τιμωρία, για να τους έχεις στο επόμενο.')],
   mood: [_T('Οι στενοχωρημένοι'), _T('Παίζουν όσοι έχουν πεσμένο ηθικό ή τους έχεις τάξει θέση.')] };
+/* ίδιοι όροι για όλους: οι παίκτες των άλλων ομάδων ξεκουράζονται μέσα στη βδομάδα με τον ίδιο τύπο που ισχύει για τον χρήστη (βάση 32, φυσιοθεραπευτής, γυμναστήριο) και πληρώνουν μια κανονική προπόνηση. Δεν ξαναγεμίζουν πια μόνοι τους */
+function aiRest(k, p) { const g = Math.min(4, k.q + 1); p.cond = Math.max(10, Math.min(100, p.cond + 32 + 1.2 * (k.q + 1) + 1.5 * g - 12 * (1 - .05 * g) * (p.age > 31 ? 1.15 : 1) * (p.pos === 'GK' ? .5 : 1))); }
+/* ματς κυπέλλου ή Ευρώπης που δεν παίζεται στο γήπεδο: η ενδεκάδα της ομάδας το πληρώνει στα πόδια όσο ένα κανονικό ματς, και μπαίνει στο επόμενο πρωτάθλημα χωρίς ξεκούραση, όπως ο χρήστης */
+function aiTire(S, id) { const k = typeof id === 'number' ? S.clubs[id] : null; if (!k || !k.pl || k.i === S.user) return; autoPick(S, k); (k.order || []).slice(0, 11).forEach(pid => { const p = S.byId[pid]; if (p) p.cond = Math.max(15, p.cond - (p.pos === 'GK' ? 7 : 22)); }); }
 function autoPick(S, c, mode) {
   const F = E.FORMS[c.i === S.user ? S.tac.form : c.form], ok = c.pl.filter(p => !p.inj && !p.ban), mx = Math.max(1, ...c.pl.map(p => p.st.mins)), cn = { y: 0, o: 0 }, cd = p => .6 + .4 * p.cond / 100, used = new Set(), xi = [];
-  const sc = !mode || mode === 'best' ? p => abil(p) * cd(p) * (.9 + p.mor / 500)
+  const ai = c.i !== S.user, sc = !mode || mode === 'best' ? p => abil(p) * cd(p) * (.9 + p.mor / 500) * (ai ? (p.cond < 66 ? .55 : p.cond < 78 ? .85 : 1) : 1) /* ο προπονητής του αντιπάλου ξεκουράζει τον άδειο παίκτη */
     : mode === 'form' ? p => abil(p) * (1 + p.form * .09) * (.75 + .25 * p.cond / 100)
     : mode === 'fresh' ? p => abil(p) * Math.pow(p.cond / 100, 5)
     : mode === 'rest' ? p => abil(p) * cd(p) * (p.cond < 72 ? .45 : p.age >= 31 && p.cond < 88 ? .6 : 1)
@@ -1677,7 +1681,7 @@ function endRound(S) { S.priceM = 0; photoTake(S); anniv(S); { const K = chron(S
   const stars = c.pl.filter(p => abil(p) >= 42).length; cash(S, 'merch', SHOP[S.shop] * MS[c.q] * repOf(S) * (S.fans / 60) * (1 + stars * .05) * (S.buff.merch > 0 ? 1.1 : 1) * (.8 + Math.min(4, S.lastG) * .07));
   S.clubs.forEach(k => k.pl.forEach(p => {
     const me = k === c; if (p.inj > 0) { p.inj--; if (!p.inj) { p.cond = 82; if (me) msg(S, _T('Ο ') + p.n + _T(' γύρισε από τον τραυματισμό.'), 'inj'); } }
-    p.cond = me ? Math.min(100, p.cond + 32 + 1.2 * phy + 1.5 * S.fac.gym + (S.buff.fit > 0 ? 4 : 0) + (S.tr.fit ? 3 : 0) + (1 - Math.min(1, S.tr.done)) * 6) : 94; p.form *= .93; p.cool = Math.max(0, (p.cool || 0) - 1);
+    p.cond = me ? Math.min(100, p.cond + 32 + 1.2 * phy + 1.5 * S.fac.gym + (S.buff.fit > 0 ? 4 : 0) + (S.tr.fit ? 3 : 0) + (1 - Math.min(1, S.tr.done)) * 6) : (aiRest(k, p), p.cond); p.form *= .93; p.cool = Math.max(0, (p.cool || 0) - 1);
     if (me) { const T = 44 + psy * 5; if (psy && p.mor < T) mor(S, k, p, .5 + psy * .7, _T('Δουλειά με τον ψυχολόγο')); p.mor += (56 + 2 * S.fac.lock - p.mor) * .05; if (p.want && ++p.wait > 4 && p.wait % 3 === 2) mor(S, k, p, -2.5, _T('Περιμένει απάντηση για το συμβόλαιο')); }
     else p.mor += (58 - p.mor) * .08;
   }));
@@ -2153,7 +2157,7 @@ function goOut(S, why) {
 function ghostRound(S) { // ο κόσμος παίζει μία αγωνιστική χωρίς εσένα
   if (S.phase !== 'out' || S.week >= ROUNDS) return false; const n0 = S.msgs.length, keep = S.msgs.slice(); S.clubs.forEach(k => autoPick(S, k));
   S.fix[S.week].forEach(m => applyResult(S, sim(S, m[0], m[1], m[0]), m[0], m[1], m[0])); totw(S); S.week++; if (S.d2) d2Round(S, S.week - 1); flRound(S); crownChk(S);
-  S.clubs.forEach(k => k.pl.forEach(p => { if (p.inj > 0) { p.inj--; if (!p.inj) p.cond = 82; } p.cond = 94; p.form *= .93; p.mor += (58 - p.mor) * .08; if (p.ban) p.ban--; if (p.bans) p.bans = {}; }));
+  S.clubs.forEach(k => k.pl.forEach(p => { if (p.inj > 0) { p.inj--; if (!p.inj) p.cond = 82; } else aiRest(k, p); p.form *= .93; p.mor += (58 - p.mor) * .08; if (p.ban) p.ban--; if (p.bans) p.bans = {}; }));
   if (S.week < ROUNDS) { mkWx(S); cupDay(S); while (S.cupQ.length) { autoPick(S, U(S)); cupPlayed(S, cupSim(S)); } } S.phase = 'out'; S.msgs = keep; S.fine = null; S.press = null; S.ev = null; S.offer = null;
   S.offers = S.offers.filter(o => S.week - o.w < 4); if (S.jobF && S.week - S.jobF.w >= 4) S.jobF = null; if (!S.jobF && rnd(S) < .25) jobFMake(S, true); if (S.week >= ROUNDS) { S.out.summer = true; mkJobs(S, 3); } else if (rnd(S) < .45) mkJobs(S, 1); return true;
 }
@@ -2452,7 +2456,7 @@ function initCups(S) {
   if (S.scQ) { const t = S.scQ.map(idOf).filter(x => x != null); if (t.length === 2) mk('sc', 'Σούπερ Καπ', t, [0]); S.scQ = null; }
   S.euQn = null; const mine = S.cups.filter(c => c.k !== 'gr' && c.k !== 'sc' && c.alive.includes(S.user)); if (mine.length) msg(S, _T('Η ομάδα παίζει φέτος στην Ευρώπη: ') + mine[0].n + '.', 'info', 'page:comps');
 }
-function cupQuick(S, t, fin) { const A = ent(S, t[0]), B = ent(S, t[1]), g = quick(S, A, B, fin); let w = g[0] > g[1] ? 0 : g[1] > g[0] ? 1 : -1, pen = false; if (w < 0) { pen = true; w = rnd(S) < .5 + clamp((A.str - B.str) / 60, -.15, .15) ? 0 : 1; } return { g, w, pen }; }
+function cupQuick(S, t, fin) { aiTire(S, t[0]); aiTire(S, t[1]); const A = ent(S, t[0]), B = ent(S, t[1]), g = quick(S, A, B, fin); let w = g[0] > g[1] ? 0 : g[1] > g[0] ? 1 : -1, pen = false; if (w < 0) { pen = true; w = rnd(S) < .5 + clamp((A.str - B.str) / 60, -.15, .15) ? 0 : 1; } return { g, w, pen }; }
 function cupNext(S, c) {
   const n = c.alive.length; c.log.push({ n: RNDN(n), ties: c.ties.map((t, i) => ({ a: ent(S, t[0]).name, b: ent(S, t[1]).name, g: c.res[i].g, pen: c.res[i].pen, ag: c.res[i].ag, legs: c.res[i].legs, w: c.res[i].w, att: c.res[i].att, me: t.includes(S.user) })) }); c.leg = 0;
   c.alive = c.ties.map((t, i) => t[c.res[i].w]); c.r++; c.ties = []; c.res = [];
@@ -2462,7 +2466,7 @@ const GRR = [[[0, 1], [2, 3]], [[2, 0], [3, 1]], [[0, 3], [1, 2]], [[1, 0], [3, 
 function grpPut(S, c, h, a, g) { [[h, g[0], g[1]], [a, g[1], g[0]]].forEach(([id, f, ag]) => { const r = c.G.t[id]; r.p++; r.gf += f; r.ga += ag; if (f > ag) { r.w++; r.pts += 3; } else if (f === ag) { r.d++; r.pts++; } else r.l++; }); c.G.res.push({ a: ent(S, h).name, b: ent(S, a).name, g, me: h === S.user || a === S.user }); }
 function grpRank(c, gi) { return c.G.gs[gi].map((id, i) => ({ id, i, r: c.G.t[id] })).sort((x, y) => y.r.pts - x.r.pts || (y.r.gf - y.r.ga) - (x.r.gf - x.r.ga) || y.r.gf - x.r.gf || x.i - y.i).map(x => x.id); }
 function grpFix(c, md) { const gi = c.G.gs.findIndex(g => g.includes(c.G.uid)); if (gi < 0 || md > 5) return null; const g = c.G.gs[gi], p = GRR[md].find(p => g[p[0]] === c.G.uid || g[p[1]] === c.G.uid); return { gi, h: g[p[0]], a: g[p[1]] }; }
-function grpDay(S, c) { const G = c.G; c.di = dix(c) + 1; G.q = null; G.res = []; G.uid = S.user; G.gs.forEach(g => GRR[G.md].forEach(p => { const h = g[p[0]], a = g[p[1]]; if (G.me && (h === S.user || a === S.user)) { G.q = { h, a }; S.cupQ.push({ k: c.k, i: -1, grp: 1 }); } else grpPut(S, c, h, a, quick(S, ent(S, h), ent(S, a), false)); })); if (!G.q) grpAdv(S, c); }
+function grpDay(S, c) { const G = c.G; c.di = dix(c) + 1; G.q = null; G.res = []; G.uid = S.user; G.gs.forEach(g => GRR[G.md].forEach(p => { const h = g[p[0]], a = g[p[1]]; if (G.me && (h === S.user || a === S.user)) { G.q = { h, a }; S.cupQ.push({ k: c.k, i: -1, grp: 1 }); } else { aiTire(S, h); aiTire(S, a); grpPut(S, c, h, a, quick(S, ent(S, h), ent(S, a), false)); } })); if (!G.q) grpAdv(S, c); }
 function grpAdv(S, c) { const G = c.G; G.md++; G.q = null; if (G.md < 6) return; const R = [0, 1, 2, 3].map(i => grpRank(c, i)); c.alive = [R[0][0], R[1][1], R[1][0], R[0][1], R[2][0], R[3][1], R[3][0], R[2][1]]; c.log.push({ n: _T('Όμιλοι'), ties: [], grp: 1 }); c.r = 1; G.done = 1;
   if (G.me) { const u = U(S), ok = c.alive.includes(S.user); if (ok) { cash(S, 'prize', CUPPR[c.k][0]); S.fans = clamp(S.fans + 4, 0, 100); S.board = clamp(S.board + 2, 0, 100); if (S.soc) S.soc = Math.round(S.soc * 1.03); msg(S, c.n + _T(': περάσαμε από τον όμιλο στους οκτώ! Έπαθλο ') + CUPPR[c.k][0].toLocaleString('el') + ' €.', 'fin', 'page:comps'); } else { u.pl.forEach(p => mor(S, u, p, -2, _T('Αποκλεισμός στους ομίλους'))); msg(S, c.n + _T(': μείναμε εκτός από τον όμιλο.'), 'info', 'page:comps'); } } }
 function grpInfo(S, c) { if (!c.G) return null; return c.G.gs.map((g, gi) => ({ n: _T('ΑΒΓΔ')[gi], rows: grpRank(c, gi).map(id => Object.assign({ n: ent(S, id).name, me: id === S.user }, c.G.t[id])) })); }
@@ -2470,11 +2474,11 @@ function cupTail(S) { if (!S.cupQ.length) S.phase = 'week'; if (S.phase === 'wee
 function grpPlayed(S, M, f) { const c = f.cup, G = c.G, g = [M.teams[0].goals, M.teams[1].goals], Q = G.q; S.cupQ.shift(); S.ledW = []; applyResult(S, M, S.user, f.opp.club || { i: -1, q: f.opp.q, name: f.opp.name, pl: [] }, f.home ? S.user : -2, c.n, c.k); cash(S, 'tv', 60e3); const bonus = g[0] > g[1] ? GWIN : g[0] === g[1] ? GDRAW : 0; if (bonus) cash(S, 'prize', bonus);
   const tg = f.home ? g : [g[1], g[0]]; grpPut(S, c, Q.h, Q.a, tg); G.mine[G.md] = ent(S, Q.h).name + ' ' + tg[0] + ' - ' + tg[1] + ' ' + ent(S, Q.a).name; const md = G.md + 1, res = G.res.slice(); grpAdv(S, c); const gi = G.gs.findIndex(x => x.includes(S.user)), out = { cup: c.n, round: f.round, g, grp: 1, md, opp: f.opp.name, home: f.home, win: null, bonus, table: grpInfo(S, c)[gi], res, done: !!G.done, q: !!G.done && c.alive.includes(S.user), ties: null }; cupTail(S); return out; }
 const dix = c => c.di == null ? c.r : c.di, two = c => !!c.two && c.alive.length > 2;
-function cupLeg2Q(S, t, l1) { const A = ent(S, t[0]), B = ent(S, t[1]), g2 = quick(S, B, A, false), a = l1[0] + g2[1], b = l1[1] + g2[0]; let w = a > b ? 0 : b > a ? 1 : -1, pen = false, ag = false; if (w < 0 && g2[1] !== l1[1]) { w = g2[1] > l1[1] ? 0 : 1; ag = true; } if (w < 0) { pen = true; w = rnd(S) < .5 + clamp((A.str - B.str) / 60, -.15, .15) ? 0 : 1; } return { g: [a, b], w, pen, ag, legs: [l1, [g2[1], g2[0]]] }; }
+function cupLeg2Q(S, t, l1) { aiTire(S, t[0]); aiTire(S, t[1]); const A = ent(S, t[0]), B = ent(S, t[1]), g2 = quick(S, B, A, false), a = l1[0] + g2[1], b = l1[1] + g2[0]; let w = a > b ? 0 : b > a ? 1 : -1, pen = false, ag = false; if (w < 0 && g2[1] !== l1[1]) { w = g2[1] > l1[1] ? 0 : 1; ag = true; } if (w < 0) { pen = true; w = rnd(S) < .5 + clamp((A.str - B.str) / 60, -.15, .15) ? 0 : 1; } return { g: [a, b], w, pen, ag, legs: [l1, [g2[1], g2[0]]] }; }
 function cupDraw(S, c) {
   const a = c.alive, fin = a.length === 2; c.ties = []; for (let i = 0; i < a.length; i += 2) c.ties.push(rnd(S) < .5 ? [a[i], a[i + 1]] : [a[i + 1], a[i]]);
   const ui = c.ties.findIndex(t => t.includes(S.user)); c.di = dix(c) + 1;
-  if (two(c)) { c.leg = 1; c.res = []; c.l1 = c.ties.map((t, i) => i === ui ? null : cupGate(S, c, t, false, quick(S, ent(S, t[0]), ent(S, t[1]), false))); if (ui >= 0) S.cupQ.push({ k: c.k, i: ui }); else c.leg = 2; return; }
+  if (two(c)) { c.leg = 1; c.res = []; c.l1 = c.ties.map((t, i) => i === ui ? null : (aiTire(S, t[0]), aiTire(S, t[1]), cupGate(S, c, t, false, quick(S, ent(S, t[0]), ent(S, t[1]), false)))); if (ui >= 0) S.cupQ.push({ k: c.k, i: ui }); else c.leg = 2; return; }
   c.res = c.ties.map((t, i) => i === ui ? null : cupGate(S, c, t, fin, cupQuick(S, t, fin))); if (ui >= 0) S.cupQ.push({ k: c.k, i: ui }); else cupNext(S, c);
 }
 function cupLeg2(S, c) { const ui = c.ties.findIndex(t => t.includes(S.user)); c.di = dix(c) + 1; c.res = c.ties.map((t, i) => i === ui ? null : cupGate(S, c, t, false, cupLeg2Q(S, t, c.l1[i]), 1)); if (ui >= 0) S.cupQ.push({ k: c.k, i: ui }); else cupNext(S, c); }
